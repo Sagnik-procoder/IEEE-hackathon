@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriRover - AI Farm Health Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <meta name="google" content="notranslate">
+    <style>
+        /* --- DARK MODE STYLES --- */
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #cbd5e1; /* text-slate-300 */
+            /* Dark gradient background */
+            background: linear-gradient(135deg, #0f172a 0%, #020617 75%); /* slate-900 to slate-950 */
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+        }
+        /* Main card style */
+        .card {
+            background-color: rgba(30, 41, 59, 0.9); /* slate-800 with opacity */
+            backdrop-filter: blur(10px);
+            border-radius: 1.5rem; /* 24px */
+            border: 1px solid #334155; /* slate-700 */
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        /* Green border light hover effect */
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 25px -5px rgba(0, 0, 0, 0.2), 0 6px 10px -3px rgba(0, 0, 0, 0.1), 0 0 0 2px #4ade80; /* green-400 */
+        }
+        /* Health Grid Styles */
+        .grid-cell {
+            aspect-ratio: 1 / 1;
+            transition: background-color 0.5s ease;
+            cursor: pointer;
+            border: 1px solid rgba(0, 0, 0, 0.2);
+        }
+        .red-cell { background-color: #ef4444; }
+        .yellow-cell { background-color: #fbbf24; }
+        .green-cell { background-color: #22c55e; }
+        
+        /* Loader */
+        .loader {
+            border: 4px solid #334155; /* slate-700 */
+            border-top: 4px solid #22c55e; /* Green */
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Floating AI Assistant Styles */
+        #ai-assistant-container {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            z-index: 1000;
+        }
+        #ai-assistant-toggle {
+            width: 60px;
+            height: 60px;
+            background-color: #16a34a; /* Green-600 */
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            cursor: pointer;
+            transition: transform 0.2s ease-in-out;
+        }
+        #ai-assistant-toggle:hover {
+            transform: scale(1.1);
+        }
+
+        /* Toast Notification (already dark) */
+        #toast {
+            position: fixed;
+            bottom: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #1e293b; /* slate-800 */
+            color: #f1f5f9; /* slate-100 */
+            padding: 1rem;
+            border-radius: 0.75rem;
+            border: 1px solid #334155; /* slate-700 */
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            transition: bottom 0.5s ease-in-out;
+            z-index: 2000;
+            max-width: 90%;
+        }
+
+        /* Form styles */
+        input[type="text"], input[type="email"], textarea {
+            background-color: #1e293b; /* slate-800 */
+            border-color: #334155; /* slate-700 */
+            color: #f1f5f9; /* slate-100 */
+            border-radius: 0.5rem;
+        }
+        input[type="text"]::placeholder, input[type="email"]::placeholder, textarea::placeholder {
+            color: #64748b; /* slate-500 */
+        }
+        input[type="text"]:focus, input[type="email"]:focus, textarea:focus {
+            --tw-ring-color: #22c55e; /* green-500 */
+            border-color: #22c55e; /* green-500 */
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <header class="container mx-auto flex items-center justify-between mb-10">
+        <div class="flex items-center space-x-3">
+            <i class="fas fa-tractor text-3xl text-green-400"></i>
+            <h1 class="text-3xl font-bold text-gray-100">AgriRover</h1>
+        </div>
+        
+        <nav class="flex flex-wrap gap-4 text-gray-300 font-medium">
+            <a href="#" onclick="showPage('dashboard-page')" class="hover:text-green-400 transition-colors">Dashboard</a>
+            <a href="#how-it-works" class="hover:text-green-400 transition-colors">How It Works</a>
+            <a href="#testimonials" class="hover:text-green-400 transition-colors">Testimonials</a>
+            <a href="#feedback-form-section" class="hover:text-green-400 transition-colors">Feedback</a>
+        </nav>
+    </header>
+
+    <main class="container mx-auto space-y-12">
+
+        <!-- ====================================================== -->
+        <!-- PAGE 1: MAIN DASHBOARD                                 -->
+        <!-- ====================================================== -->
+        <div id="dashboard-page" class="page-content space-y-12">
+            <section class="card p-8 text-center bg-slate-800 shadow-xl border-t-4 border-green-500">
+                <h1 class="text-3xl md:text-4xl font-extrabold text-gray-100 leading-tight">AI-Powered Farm Health Analysis</h1>
+                <p class="text-gray-300 mt-4 max-w-2xl mx-auto">Real-time disease detection, weed mapping, and precise spray recommendations from your tractor.</p>
+            </section>
+
+            <section class="card p-8 bg-slate-800/80 relative overflow-hidden">
+                <!-- Placeholder Image -->
+                <div class="absolute inset-0 opacity-30 z-0">
+                    <img src="https://media.istockphoto.com/id/1272651366/vector/farm-landscape-vector-illustration-with-green-meadow-field-tractor-and-animal-cow-horse.jpg?s=612x612&w=0&k=20&c=FrtihFxRhHzcWxNSytdZ1iyHstGFk5OIKINDU2y9phM=" 
+                         alt="Faded Background Image of AgriRover Hardware" 
+                         class="w-full h-full object-cover">
+                </div>
+
+                <div class="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                    <!-- Left: Control Center -->
+                    <div class="text-center md:text-left">
+                        <h2 class="text-3xl font-bold text-gray-200">Farm Control Center</h2>
+                        <p class="text-gray-400 mt-2 mb-6">Start a new scan to get an instant, AI-powered report on your field's health and see your ROI.</p>
+                        <button id="scanButton" onclick="startFarmScan()" class="w-full md:w-auto px-8 py-4 bg-green-600 text-white rounded-full text-lg font-semibold hover:bg-green-700 transition-colors self-start shadow-lg hover:shadow-xl transform hover:scale-105">
+                            <i class="fas fa-play-circle mr-2"></i>Start New Scan
+                        </button>
+                    </div>
+                    <!-- Right: Quick Links -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <a href="#" onclick="showPage('scan-results-page')" class="card p-4 text-center bg-slate-700/50 transition-colors">
+                            <i class="fas fa-map-marked-alt text-3xl text-green-400 mb-2"></i>
+                            <span class="font-semibold text-gray-200">View Last Map</span>
+                        </a>
+                        <a href="#" class="card p-4 text-center bg-slate-700/50 transition-colors">
+                            <i class="fas fa-history text-3xl text-emerald-400 mb-2"></i>
+                            <span class="font-semibold text-gray-200">Scan History</span>
+                        </a>
+                        <a href="#" class="card p-4 text-center bg-slate-700/50 transition-colors">
+                            <i class="fas fa-file-pdf text-3xl text-teal-400 mb-2"></i>
+                            <span class="font-semibold text-gray-200">Export Reports</span>
+                        </a>
+                        <a href="#" class="card p-4 text-center bg-slate-700/50 transition-colors">
+                            <i class="fas fa-cog text-3xl text-gray-400 mb-2"></i>
+                            <span class="font-semibold text-gray-200">Settings</span>
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- How It Works -->
+            <section class="card p-8 text-center bg-slate-800/80" id="how-it-works">
+                <h2 class="text-2xl font-bold text-gray-100 mb-6">How It Works</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="flex flex-col items-center">
+                        <div class="w-16 h-16 rounded-full bg-green-900/50 flex items-center justify-center mb-4">
+                            <i class="fas fa-camera-retro text-2xl text-green-300"></i>
+                        </div>
+                        <h3 class="font-semibold text-lg text-gray-100">1. Scan The Field</h3>
+                        <p class="text-sm text-gray-400 mt-2">The AgriRover hardware, mounted on your tractor, captures images as you drive.</p>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <div class="w-16 h-16 rounded-full bg-lime-900/50 flex items-center justify-center mb-4">
+                            <i class="fas fa-brain text-2xl text-lime-300"></i>
+                        </div>
+                        <h3 class="font-semibold text-lg text-gray-100">2. AI Analyzes</h3>
+                        <p class="text-sm text-gray-400 mt-2">Our on-board TinyML model analyzes each image in real-time to detect disease, weeds, and stress.</p>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <div class="w-16 h-16 rounded-full bg-teal-900/50 flex items-center justify-center mb-4">
+                            <i class="fas fa-magic text-2xl text-teal-300"></i>
+                        </div>
+                        <h3 class="font-semibold text-lg text-gray-100">3. Spray & Save</h3>
+                        <p class="text-sm text-gray-400 mt-2">The system instantly triggers the sprayer *only* on affected plants, saving you money and protecting the environment.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- What People Say -->
+            <section class="card p-8 text-center bg-slate-800/80" id="testimonials">
+                <h2 class="text-2xl font-bold text-gray-100 mb-6">What Farmers Say</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="p-6 bg-slate-900 rounded-xl shadow-inner flex flex-col md:flex-row items-center gap-4">
+                        <img src="https://cdn-icons-png.freepik.com/512/320/320361.png" alt="Farmer" class="w-24 h-24 rounded-full object-cover border-4 border-slate-700 shadow-md">
+                        <div class="text-center md:text-left">
+                            <p class="text-gray-300 italic mb-2">“I cut my herbicide bill by over 60%. AgriRover only sprayed the weeds, not my entire field. It's a game-changer.”</p>
+                            <span class="font-semibold text-gray-100">- R. Kumar, Wheat Farmer</span>
+                        </div>
+                    </div>
+                    <div class="p-6 bg-slate-900 rounded-xl shadow-inner flex flex-col md:flex-row items-center gap-4">
+                        <img src="https://cdn-icons-png.freepik.com/512/4389/4389975.png" alt="Farmer" class="w-24 h-24 rounded-full object-cover border-4 border-slate-700 shadow-md">
+                        <div class="text-center md:text-left">
+                            <p class="text-gray-300 italic mb-2">“The AI caught blight in my tomato patch days before I would have. I saved the entire row thanks to the early warning.”</p>
+                            <span class="font-semibold text-gray-100">- S. Patel, Vegetable Farmer</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Share Your Feedback -->
+            <section class="card p-8 bg-slate-800" id="feedback-form-section">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                    <div>
+                        <img src="https://img.freepik.com/free-vector/customer-feedback-online-review-concept_107791-13281.jpg" alt="Feedback decorative image" class="w-full h-auto rounded-lg shadow-md">
+                    </div>
+                    <div>
+                        <div class="text-center md:text-left mb-6">
+                            <h2 class="text-2xl font-bold text-gray-100">Share Your Feedback</h2>
+                            <p class="text-gray-400">We value your opinion. Let us know how we can improve.</p>
+                        </div>
+                        <form id="feedback-form" class="w-full">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="name" class="block text-gray-300 font-medium mb-1 text-sm">Your Name</label>
+                                    <input type="text" id="name" class="w-full p-2 border border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500" required>
+                                </div>
+                                <div>
+                                    <label for="profession" class="block text-gray-300 font-medium mb-1 text-sm">Farm Type / Profession</label>
+                                    <input type="text" id="profession" class="w-full p-2 border border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500" placeholder="e.g., Farmer, Agronomist" required>
+                                </div>
+                            </div>
+                            <div class="mt-4">
+                                <label for="message" class="block text-gray-300 font-medium mb-1 text-sm">Message</label>
+                                <textarea id="message" rows="4" class="w-full p-2 border border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500" required></textarea>
+                            </div>
+                            <div class="mt-6 text-left">
+                                <button type="submit" class="inline-block px-8 py-3 bg-green-600 text-white font-semibold rounded-full hover:bg-green-700 transition-colors">
+                                    Submit Feedback
+                                </button>
+                            </div>
+                        </form>
+                        <div id="feedback-result" class="mt-6 text-center font-medium hidden"></div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ====================================================== -->
+        <!-- PAGE 2: SCAN RESULTS (HIDDEN)                          -->
+        <!-- ====================================================== -->
+        <div id="scan-results-page" class="page-content hidden">
+            
+            <section class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                
+                <!-- Left Column: Health Map -->
+                <div class="lg:col-span-2">
+                    <div class="card p-6 bg-slate-800/80">
+                        <div class="flex flex-col sm:flex-row justify-between items-center mb-4 gap-4">
+                            <h2 class="text-2xl font-bold text-gray-100">Live Farm Health Map</h2>
+                            <button onclick="showPage('dashboard-page')" class="inline-block px-4 py-2 bg-slate-600 text-white rounded-full text-sm font-medium hover:bg-slate-700 transition-colors w-full sm:w-auto">
+                                <i class="fas fa-arrow-left mr-2"></i>Back to Dashboard
+                            </button>
+                        </div>
+                        <div class="bg-slate-900 p-2 rounded-2xl shadow-inner">
+                            <div id="healthGrid" class="grid grid-cols-10 gap-1">
+                                <!-- Grid cells injected by JS -->
+                            </div>
+                        </div>
+                        <!-- UPDATED: Legend -->
+                        <div class="mt-4 flex flex-col sm:flex-row justify-center items-center gap-4 sm:gap-6">
+                            <div class="flex items-center">
+                                <div class="w-5 h-5 rounded-md green-cell mr-2 border border-gray-700"></div>
+                                <span class="font-medium text-gray-300 text-sm">Healthy</span>
+                            </div>
+                            <div class="flex items-center">
+                                <div class="w-5 h-5 rounded-md yellow-cell mr-2 border border-gray-700"></div>
+                                <span class="font-medium text-gray-300 text-sm">Powdery Mildew</span>
+                            </div>
+                            <div class="flex items-center">
+                                <div class="w-5 h-5 rounded-md red-cell mr-2 border border-gray-700"></div>
+                                <span class="font-medium text-gray-300 text-sm">Rust</span>
+                            </div>
+                        </div>
+                        <p class="text-sm text-gray-400 mt-4 italic text-center">Click any grid cell to get a detailed diagnosis for that specific zone.</p>
+                    </div>
+                </div>
+
+                <!-- Right Column: Scan Summary -->
+                <div class="lg:col-span-1 space-y-8">
+                    <div class="card p-6 bg-slate-800/80 sticky top-8">
+                        <h2 class="text-2xl font-bold text-gray-100 mb-4 border-b border-slate-700 pb-3">Scan Summary</h2>
+                        
+                        <!-- UPDATED: Health Statistics -->
+                        <div>
+                            <h3 class="text-lg font-semibold text-lime-400 mb-3">Health Statistics</h3>
+                            <div class="space-y-2">
+                                <div class="flex justify-between items-center">
+                                    <span class="font-medium text-green-400">Healthy Zones</span>
+                                    <span id="statGreen" class="text-2xl font-extrabold text-gray-100">0%</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="font-medium text-yellow-400">Powdery Mildew</span>
+                                    <span id="statYellow" class="text-2xl font-extrabold text-gray-100">0%</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="font-medium text-red-400">Rust</span>
+                                    <span id="statRed" class="text-2xl font-extrabold text-gray-100">0%</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- ROI Report -->
+                        <div class="mt-6">
+                            <h3 class="text-lg font-semibold text-lime-400 mb-3 pt-4 border-t border-slate-700">ROI & Efficiency Report</h3>
+                            <div class="space-y-3">
+                                <div class="p-3 bg-slate-700 rounded-lg">
+                                    <span class="text-sm font-medium text-gray-400">Conventional Spray (All 100 Zones)</span>
+                                    <p class="text-xl font-bold text-gray-100" id="roi-conventional-cost">₹0</p>
+                                </div>
+                                <div class="p-3 bg-green-900/50 rounded-lg">
+                                    <span class="text-sm font-medium text-green-300">AgriRover SmartSpray (Targeted)</span>
+                                    <p class="text-xl font-bold text-green-300" id="roi-smart-cost">₹0</p>
+                                </div>
+                                <div class="p-4 bg-lime-900/50 rounded-lg text-center">
+                                    <span class="text-sm font-medium text-lime-200">Total Savings This Scan</span>
+                                    <p class="text-3xl font-extrabold text-lime-300" id="roi-total-savings">₹0</p>
+                                    <p class="text-sm font-medium text-lime-400" id="roi-liquid-saved">(0% Liquid Saved)</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- AI Recommendation -->
+                        <div class="mt-6">
+                            <h3 class="text-lg font-semibold text-lime-400 mb-3 pt-4 border-t border-slate-700">AI Recommendation</h3>
+                            <div id="recommendationContent" class="text-sm text-gray-200 p-3 bg-teal-900/50 rounded-lg">
+                                <p class="text-gray-400">Scan data is being analyzed...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+
+        <footer class="text-center p-6 mt-8">
+            <div class="border-t border-slate-700 pt-6">
+                <h3 class="text-xl font-bold text-gray-100">AgriRover</h3>
+                <p class="text-sm text-gray-400 mt-1">Better Data, Better Harvest.</p>
+                <div class="flex justify-center space-x-4 text-gray-300 mt-4 text-xl">
+                    <a href="#" class="hover:text-green-400 transition-colors"><i class="fab fa-twitter"></i></a>
+                    <a href="#" class="hover:text-green-400 transition-colors"><i class="fab fa-facebook-f"></i></a>
+                    <a href="#" class="hover:text-green-400 transition-colors"><i class="fab fa-linkedin-in"></i></a>
+                </div>
+            </div>
+            <p class="text-sm text-gray-500 mt-4">© 2025 AgriRover. All rights reserved.</p>
+        </footer>
+
+    </main>
+    
+    <!-- AI Assistant (Green Theme) -->
+    <div id="ai-assistant-container">
+        <button id="ai-assistant-toggle" class="hover:scale-110 transition-transform duration-200">
+            <i class="fas fa-seedling text-2xl"></i>
+        </button>
+
+        <div id="ai-assistant-chat" class="hidden card absolute bottom-20 right-0 mt-4 p-6 w-96 max-w-sm bg-slate-800 rounded-3xl shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold text-gray-100">Agri-Assistant AI</h3>
+                <button id="close-chat-btn" class="text-gray-400 hover:text-gray-200">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <p class="text-sm text-gray-400 mb-4">Get quick answers about crop diseases, fertilizers, and general farm tips.</p>
+            <textarea id="health-query-input" class="w-full h-24 p-2 rounded-xl border border-slate-600 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all resize-none" placeholder="Ask about symptoms, fertilizers, or water stress..."></textarea>
+            <button id="get-advice-btn" class="w-full flex justify-center items-center py-2 px-4 mt-2 rounded-full bg-green-600 text-white font-semibold shadow-lg hover:bg-green-700 transition-all">
+                Get Advice ✨
+            </button>
+            <div id="loading-spinner" class="hidden flex justify-center py-4">
+                <div class="loader"></div>
+            </div>
+            <div id="health-response" class="hidden p-4 mt-4 bg-slate-700 rounded-xl whitespace-pre-wrap text-sm text-gray-200"></div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast">
+        <p id="toastMessage" class="font-medium text-sm"></p>
+    </div>
+
+    <script>
+        // --- Page Navigation ---
+        const pages = document.querySelectorAll('.page-content');
+        function showPage(pageId) {
+            pages.forEach(page => {
+                if (page.id === pageId) {
+                    page.classList.remove('hidden');
+                } else {
+                    page.classList.add('hidden');
+                }
+            });
+            window.scrollTo(0, 0);
+        }
+
+        // --- Core Farm Simulation Logic ---
+
+        // *******************************************************************
+        // HACKATHON CONFIG:
+        // THIS IS THE LINE YOU NEED TO PASTE YOUR URL INTO
+        // *******************************************************************
+        // It should look like:
+        // const JSON_FILE_URL = 'https://natural-finding-presently-web.trycloudflare.com/get-grid';
+        //
+        const JSON_FILE_URL = 'https://natural-finding-presently-web.trycloudflare.com/get-grid'; // <-- PASTE YOUR URL HERE
+        // *******************************************************************
+
+
+        // UPDATED: DISEASE_DATA to match your 3 categories
+        const DISEASE_DATA = {
+            'Rust': { color: 'red', treatment: 'Fungicide: Apply Tebuconazole (250ml/acre).', severity: 'High' },
+            'Powdery Mildew': { color: 'yellow', treatment: 'Fungicide: Apply Wettable Sulfur (2kg/acre).', severity: 'Medium' },
+            'Healthy': { color: 'green', treatment: 'Status: Optimal health. Continue monitoring.', severity: 'None' }
+        };
+
+        // DOM Elements for Results Page
+        const healthGrid = document.getElementById('healthGrid');
+        const statGreen = document.getElementById('statGreen');
+        const statYellow = document.getElementById('statYellow');
+        const statRed = document.getElementById('statRed');
+        const recommendationContent = document.getElementById('recommendationContent');
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toastMessage');
+        const scanButton = document.getElementById('scanButton');
+
+        // ROI Report DOM Elements
+        const roiConventionalCost = document.getElementById('roi-conventional-cost');
+        const roiSmartCost = document.getElementById('roi-smart-cost');
+        const roiTotalSavings = document.getElementById('roi-total-savings');
+        const roiLiquidSaved = document.getElementById('roi-liquid-saved');
+
+        // Simulation parameters
+        const SIM_COST_PER_ML = 0.5; // ₹0.5 per ml
+        const SIM_ML_PER_ZONE = 20; // 20ml per zone
+
+        /**
+         * This function processes the data from the JSON file.
+         * It updates the grid, stats, ROI, and recommendations.
+         */
+        function processScanData(gridData) {
+            healthGrid.innerHTML = '';
+            let greenCount = 0;
+            let yellowCount = 0;
+            let redCount = 0;
+            const issueCounts = {};
+
+            if (!Array.isArray(gridData) || gridData.length !== 100) { // MODIFIED: Simplified check
+                console.error('Invalid or missing grid data. Expected 100-element array.', gridData);
+                healthGrid.innerHTML = '<p class="text-red-500 col-span-10">Error: Could not render health map. Invalid data.</p>';
+                return;
+            }
+
+            for (let i = 0; i < 100; i++) {
+                const healthState = gridData[i]; // Get state from the fetched array
+                const data = DISEASE_DATA[healthState];
+
+                if (!data) {
+                    console.warn(`Invalid health state: "${healthState}" at index ${i}`);
+                    // Add a default or error cell
+                    const cell = document.createElement('div');
+                    cell.className = `grid-cell rounded-md bg-gray-600`; // Darker error cell
+                    cell.dataset.health = "Unknown";
+                    cell.dataset.index = i;
+                    healthGrid.appendChild(cell);
+                    continue;
+                }
+
+                const cell = document.createElement('div');
+                cell.className = `grid-cell rounded-md ${data.color}-cell flex items-center justify-center text-xs font-semibold text-gray-900 hover:opacity-80`;
+                cell.dataset.health = healthState;
+                cell.dataset.index = i;
+                cell.onclick = () => showZoneDetail(cell);
+                
+                healthGrid.appendChild(cell);
+
+                if (data.color === 'green') greenCount++;
+                else if (data.color === 'yellow') yellowCount++;
+                else redCount++;
+
+                if (healthState !== 'Healthy') {
+                    issueCounts[healthState] = (issueCounts[healthState] || 0) + 1;
+                }
+            }
+            // Update all summary components
+            updateStatistics(greenCount, yellowCount, redCount);
+            generateRecommendation(issueCounts);
+            generateScanSummary(greenCount, yellowCount, redCount);
+        }
+
+        function updateStatistics(green, yellow, red) {
+            statGreen.textContent = `${green}%`;
+            statYellow.textContent = `${yellow}%`;
+            statRed.textContent = `${red}%`;
+        }
+        
+        function generateScanSummary(green, yellow, red) {
+            const totalZones = 100;
+            const sprayedZones = yellow + red;
+            
+            const conventionalML = totalZones * SIM_ML_PER_ZONE;
+            const smartML = sprayedZones * SIM_ML_PER_ZONE;
+            const savedML = conventionalML - smartML;
+            const percentSaved = totalZones > 0 ? (savedML / conventionalML) * 100 : 0;
+            
+            const conventionalCost = conventionalML * SIM_COST_PER_ML;
+            const smartCost = smartML * SIM_COST_PER_ML;
+            const savedCost = conventionalCost - smartCost;
+            
+            // Update ROI Report
+            roiConventionalCost.textContent = `₹${conventionalCost.toFixed(2)} (${conventionalML} ml)`;
+            roiSmartCost.textContent = `₹${smartCost.toFixed(2)} (${smartML} ml)`;
+            roiTotalSavings.textContent = `₹${savedCost.toFixed(2)}`;
+            roiLiquidSaved.textContent = `(${percentSaved.toFixed(0)}% Liquid Saved)`;
+        }
+
+        function generateRecommendation(issueCounts) {
+            let mostFrequent = 'Healthy';
+            let maxCount = 0;
+
+            for (const issue in issueCounts) {
+                if (issueCounts[issue] > maxCount) {
+                    maxCount = issueCounts[issue];
+                    mostFrequent = issue;
+                }
+            }
+            
+            // Handle case where all 100% are healthy
+            if (mostFrequent === 'Healthy' && (issueCounts['Healthy'] === 100 || Object.keys(issueCounts).length === 0)) {
+                 recommendationContent.innerHTML = `
+                    <p class="font-bold text-lg mb-3 text-green-400">All Zones Healthy!</p>
+                    <p class="font-semibold text-gray-200">No action is required. Your field is in optimal condition. Continue monitoring.</p>
+                `;
+                return;
+            }
+
+            const data = DISEASE_DATA[mostFrequent];
+            let recommendationHTML = `
+                <p class="text-sm text-gray-400 mb-2">Most frequent issue detected:</p>
+                <p class="font-bold text-lg mb-3 ${data.color === 'red' ? 'text-red-400' : (data.color === 'yellow' ? 'text-yellow-400' : 'text-green-400')}">${mostFrequent}</p>
+                <p class="text-sm text-gray-400 mb-1">Recommended Action:</p>
+                <p class="font-semibold text-gray-200">${data.treatment}</p>
+            `;
+            
+            recommendationContent.innerHTML = recommendationHTML;
+        }
+
+        function showZoneDetail(cell) {
+            const health = cell.dataset.health;
+            if (health === "Unknown") return; // Don't show toast for unknown cells
+
+            const index = cell.dataset.index;
+            const data = DISEASE_DATA[health];
+            
+            toastMessage.innerHTML = `
+                <strong class="text-white">Zone ${parseInt(index) + 1} Status:</strong> ${health} 
+                <br>
+                <span class="text-xs text-gray-300">Severity: ${data.severity} | Action: ${data.treatment}</span>
+            `;
+
+            toast.style.bottom = '1.5rem';
+            setTimeout(() => {
+                toast.style.bottom = '-100px';
+            }, 5000);
+        }
+
+        // --- MODIFIED: startFarmScan to use fetch ---
+        function startFarmScan() {
+            scanButton.textContent = 'Scanning...';
+            scanButton.disabled = true;
+            
+            // Simulate a short delay for scanning
+            setTimeout(() => {
+                // Fetch data from the configurable JSON URL
+                fetch(JSON_FILE_URL) // <--- This now reads your live URL
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        const gridData = data.gridData || data; // NEW: Handle both {gridData: ...} and [...]
+                        if (!Array.isArray(gridData) || gridData.length !== 100) {
+                            throw new Error("JSON data is not a valid 100-element array.");
+                        }
+                        processScanData(gridData); // Process the fetched data
+                        showPage('scan-results-page'); // Show the results page
+                        scanButton.textContent = 'Start New Scan';
+                        scanButton.disabled = false;
+                    })
+                    .catch(error => {
+                        console.error('Error fetching scan data:', error);
+                        toastMessage.innerHTML = `<strong class="text-white">Error:</strong> Could not load scan data. Check console.`;
+                        toast.style.bottom = '1.5rem';
+                        setTimeout(() => {
+                            toast.style.bottom = '-100px';
+                        }, 4000);
+                        scanButton.textContent = 'Start New Scan';
+                        scanButton.disabled = false;
+                        showPage('dashboard-page'); // Stay on dashboard if error
+                    });
+            }, 1000); // 1-second simulated scan time
+        }
+
+        // --- AI Assistant Logic ---
+        const aiAssistantToggleBtn = document.getElementById('ai-assistant-toggle');
+        const aiAssistantChat = document.getElementById('ai-assistant-chat');
+        const closeChatBtn = document.getElementById('close-chat-btn');
+        aiAssistantToggleBtn.addEventListener('click', () => aiAssistantChat.classList.toggle('hidden'));
+        closeChatBtn.addEventListener('click', () => aiAssistantChat.classList.add('hidden'));
+
+        const getAdviceBtn = document.getElementById('get-advice-btn');
+        const healthQueryInput = document.getElementById('health-query-input');
+        const healthResponseDiv = document.getElementById('health-response');
+        const loadingSpinner = document.getElementById('loading-spinner');
+
+        getAdviceBtn.addEventListener('click', async () => {
+            const userQuery = healthQueryInput.value.trim();
+            if (userQuery === '') {
+                healthResponseDiv.textContent = 'Please enter a query.';
+                healthResponseDiv.classList.remove('hidden');
+                return;
+            }
+            loadingSpinner.classList.remove('hidden');
+            healthResponseDiv.classList.add('hidden');
+            
+            const systemPrompt = `You are an AI Agri-Assistant. Provide a concise, helpful, and general agricultural response to the following user query. Focus on farming, crop health, soil, and pesticides. Do NOT give medical advice. Always include this disclaimer at the end: "Disclaimer: This is for informational purposes only. Consult a certified agronomist for professional advice."`;
+            
+            try {
+                const apiKey = ""; // Provided by environment
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                
+                const payload = {
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] }
+                };
+
+                let response;
+                let delay = 1000;
+                for (let i = 0; i < 5; i++) {
+                    response = await fetch(apiUrl, { 
+                        method: 'POST', 
+                        headers: { 'Content-Type': 'application/json' }, 
+                        body: JSON.stringify(payload) 
+                    });
+                    if (response.ok) break;
+                    if (response.status === 429 || response.status >= 500) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                    } else {
+                        throw new Error(`API call failed: ${response.status}`);
+                    }
+                }
+
+                if (!response.ok) throw new Error(`API call failed after retries: ${response.status}`);
+
+                const result = await response.json();
+                const generatedText = result?.candidates?.[0]?.content?.parts?.[0]?.text || "An error occurred.";
+                healthResponseDiv.textContent = generatedText;
+            } catch (error) {
+                console.error("Error calling Gemini API:", error);
+                healthResponseDiv.textContent = "An error occurred. Please try again later.";
+            } finally {
+                loadingSpinner.classList.add('hidden');
+                healthResponseDiv.classList.remove('hidden');
+                healthQueryInput.value = '';
+            }
+        });
+        
+        // --- Feedback Form Logic (from example) ---
+        const feedbackForm = document.getElementById('feedback-form');
+        const feedbackResult = document.getElementById('feedback-result');
+        if(feedbackForm) {
+            feedbackForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = document.getElementById('name').value;
+                if (name) {
+                    feedbackResult.textContent = `Thank you for your feedback, ${name}! We appreciate your input.`;
+                    feedbackResult.className = 'mt-6 text-center font-medium text-green-400'; // Dark mode text
+                    feedbackResult.classList.remove('hidden');
+                    feedbackForm.reset();
+                    setTimeout(() => {
+                        feedbackResult.classList.add('hidden');
+                    }, 4000);
+                }
+            });
+        }
+        
+        // --- On-page smooth scroll ---
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                const href = this.getAttribute('href');
+                if (href.length > 1) { // Only for non-empty hrefs
+                    const targetElement = document.querySelector(href);
+                    if (targetElement) {
+                        e.preventDefault();
+                        targetElement.scrollIntoView({ behavior: 'smooth' });
+                    }
+                }
+            });
+        });
+
+        // --- MODIFIED: Initial page load ---
+        window.onload = () => {
+            showPage('dashboard-page'); // Start on the main dashboard
+            
+            // Pre-populate with one scan so it doesn't look empty
+            fetch(JSON_FILE_URL) // <--- THIS LINE WAS ALSO FIXED
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Initial data load failed');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    const gridData = data.gridData || data; // NEW: Handle both {gridData: ...} and [...]
+                    if (!Array.isArray(gridData) || gridData.length !== 100) {
+                        throw new Error("Initial JSON data is not a valid 100-element array.");
+                    }
+                    processScanData(gridData); // Pre-populate with data from file
+                })
+                .catch(error => {
+                    console.error("Failed to load initial data:", error);
+                    // If data fails to load, we can fill with empty data so the page doesn't break
+                    const emptyData = Array(100).fill('Healthy');
+                    processScanData(emptyData); 
+                    // Show a toast error to the user
+                    toastMessage.innerHTML = `<strong class="text-white">Error:</strong> Could not load initial farm data.`;
+                    toast.style.bottom = '1.5rem';
+                    setTimeout(() => {
+                        toast.style.bottom = '-100px';
+                    }, 4000);
+                });
+        };
+    </script>
+</body>
+</html>
